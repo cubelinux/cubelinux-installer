@@ -38,7 +38,9 @@ Set `FEDORA_MIRROR_ROOT` when running the build script to override the mirror
 root. The selected mirror must carry both the Fedora release and updates repos;
 the build will fail if that fixed mirror is unavailable. DNF skips optional
 weak dependencies to keep the ISO smaller. The host workflow installs the
-current Fedora 44 `image-builder` package for each run.
+current Fedora 44 `image-builder` and `skopeo` packages for each run. `skopeo`
+copies the selected container image into the offline OCI archive embedded in
+the ISO.
 
 The installer image includes `xorrisofs` and `isomd5sum` for ISO assembly and
 media-check metadata. Image Builder uses the `--bootc-ref` container as its
@@ -103,9 +105,9 @@ payload sizes so they can be compared with the current release.
 
 ## Build prerequisites
 
-Use a Fedora 44 x86_64 build host with rootful Podman and `image-builder`
-installed. The build needs root privileges for image-builder's loop devices
-and mounts.
+Use a Fedora 44 x86_64 build host with rootful Podman, `skopeo`, and
+`image-builder` installed. The build needs root privileges for image-builder's
+loop devices and mounts.
 The cubelinux image must be published in a registry accessible to the builder.
 It must include the matching recovery component; build the updated system
 image before building this installer.
