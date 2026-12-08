@@ -208,7 +208,7 @@ done < <(/usr/bin/find /usr/lib/cubelinux-recovery/qml -type f -print0)
     cd "$runtime_root"
     while IFS= read -r name; do
         /usr/bin/sha256sum -- "$name"
-    done < <(/usr/bin/find usr -type f -printf '%P\n' | LC_ALL=C /usr/bin/sort)
+    done < <(/usr/bin/find usr -type f -printf 'usr/%P\n' | LC_ALL=C /usr/bin/sort)
 ) > "$runtime_slot/SHA256SUMS"
 (cd "$runtime_root" && /usr/bin/sha256sum --check --strict "$runtime_slot/SHA256SUMS" >/dev/null) ||
     fail 'recovery runtime checksum verification failed'
