@@ -13,6 +13,6 @@ def run():
         return None
     return (
         "Unsupported installation method",
-        "Choose Erase disk to install cubelinux with its factory reset partition. "
+        "Choose Erase disk to install cubelinux. "
         "No disk changes were made.",
     )

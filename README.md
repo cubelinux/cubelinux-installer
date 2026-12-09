@@ -12,23 +12,13 @@ user; the installed system should start Plasma Setup on first boot.
 ## Current status
 
 The migration branch is Calamares-only: its package set and boot path no longer
-include Anaconda. The Phase 1 installer was built and successfully installed
-and booted by the maintainer. The Phase 2 recovery implementation is present:
-the installer creates and provisions the recovery partition, while the
-`cubelinux` system image supplies the reset UI, KDE Settings module, backend,
-and OTA recovery runtime updater. The complete recovery flow still needs ISO
-and VM validation before it can be considered usable.
-
-The Fedora-signed installer ISO and the recovery boot entry use Fedora's
-signed shim and GRUB. Secure Boot does not block starting Calamares or using
-factory recovery. Recovery boot files are refreshed from Fedora's installed
-EFI loader during recovery updates. The prototype requires x86-64 UEFI and a
-GPT disk large enough for a 32 GiB recovery partition and a 40 GiB root.
-Automated root encryption is temporarily disabled because factory reset does
-not yet preserve LUKS. Do not use this prototype on a disk with data you need.
-Choose **Erase disk** on the partition page. Stock Calamares may still display
-alongside and replace choices; these are rejected before any partition jobs run
-because they do not reliably create the recovery layout.
+include Anaconda. The installer has been built and successfully installed and
+booted by the maintainer. It embeds the selected cubelinux image for offline
+installation and creates an ext4 root layout. Do not use this prototype
+on a disk with data you need. Choose **Erase disk** on the partition page.
+Stock Calamares may still display alongside and replace choices; these are
+rejected before any partition jobs run because the installer supports whole
+disk installation only.
 
 The live installer uses Fedora's stable Fedora 44 bootc base. DNF installs
 required package dependencies from the pinned `eu.edge.kernel.org` Fedora
@@ -49,55 +39,16 @@ not make them available to the ISO build stages.
 
 ## Calamares migration
 
-Calamares is the only installer in this branch. Its custom partition layout
-reserves a 32 GiB ext4 `CUBE_RECOVERY` partition and assigns the remaining
-space to the ext4 `CUBE_ROOT` partition. Before showing the installer, a size
-check confirms that the live kernel, initramfs, and SquashFS image fit in the
-single offline factory-reset image. During installation, a local job copies
-those files and a checksum manifest to the recovery partition, then seeds a
-small recovery UI and helper runtime in slot A. The live SquashFS contains the
-release snapshot of the offline OCI payload.
-
-OS updates copy only the recovery UI, QML files, and reset helpers into the
-inactive small runtime slot. After checksums pass, the updater switches the
-runtime selector while leaving the ISO-provisioned boot image and reset payload
-untouched. This update uses files already present in the installed image; it
-does not download an image or rebuild SquashFS. Factory Reset remains offline
-and reinstalls the image snapshot from the ISO used for installation.
-
-### Factory-reset flow
-
-1. Calamares provisions `CUBE_RECOVERY` as part of a fresh Erase disk install
-   and stages the ISO's recovery boot files, offline payload, and initial UI.
-2. In KDE System Settings, the user opens **Reset System** and chooses
-   **Restart to Factory Reset**. This schedules recovery for the next boot; it
-   does not erase data.
-3. The machine boots the recovery environment through Fedora's signed shim and
-   GRUB. The recovery filesystem and selected runtime overlay are mounted
-   read-only. A temporary live overlay holds session changes.
-4. The user confirms **Factory Reset** in the Qt wizard. The reset helper
-   formats only `CUBE_ROOT`, deploys the ISO's local OCI payload offline,
-   preserves EFI and recovery, and reboots to first-boot account setup.
-
-The two A/B slots are for recovery code updates, not full OS images. The
-updater copies the currently installed recovery component, verifies its
-manifest, checks that the UI loads against the recovery environment's Qt and
-system libraries, then switches the active slot. If verification fails at
-boot, the ISO-embedded UI and helpers remain the fallback. Updating this code
-does not update the offline OS payload used by Factory Reset; a newer reset
-payload requires a newer ISO or a separately designed payload update.
-
-This layout currently targets UEFI/GPT Erase disk installs with an unencrypted
-ext4 root and reserves 32 GiB for recovery. Existing installations without a
-recovery partition need reinstalling; OS updates do not repartition disks. See
-[`docs/recovery-partition-design.md`](docs/recovery-partition-design.md) for
-the complete layout, flow, and validation notes.
+Calamares is the only installer in this branch. Its custom whole-disk layout
+creates one ext4 `CUBE_ROOT` partition after the EFI System Partition. The
+release-matched cubelinux image is embedded as an OCI archive in the ISO and
+installed offline. The installer does not create a user; Plasma Setup handles
+account creation on first boot.
 
 The bootc deployment job imports the embedded OCI archive into Podman storage
 and runs the payload's bootc installer in a network-disabled container. It
 retains the configured registry reference as the installed system's update
-origin. Recovery boot selection and the reset action are implemented but have
-not yet been validated end to end.
+origin.
 
 The ISO must stay small while preserving the embedded offline payload. Weak
 DNF dependencies are disabled, and the build record reports the final ISO and
@@ -109,8 +60,6 @@ Use a Fedora 44 x86_64 build host with rootful Podman, `skopeo`, and
 `image-builder` installed. The build needs root privileges for image-builder's
 loop devices and mounts.
 The cubelinux image must be published in a registry accessible to the builder.
-It must include the matching recovery component; build the updated system
-image before building this installer.
 
 Build using the exact image reference that the ISO should install:
 
@@ -170,8 +119,8 @@ cubelinux-installer/
 |-- scripts/
 |   |-- build-iso.sh             # Build installer image and ISO
 |   |-- launch-calamares         # Start the Calamares Wayland session
-|   |-- stage-recovery           # Copy live boot assets onto the recovery partition
-|   |-- validate-recovery-media  # Check recovery bundle size before installation
+|   |-- install-bootc            # Deploy the embedded image into the mounted target
+|   `-- cleanup-installed-fstab  # Remove the composefs root entry from fstab
 |-- .gitignore
 |-- Containerfile                # Calamares live installer image
 `-- README.md
